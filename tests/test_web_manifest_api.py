@@ -23,7 +23,8 @@ pytestmark = pytest.mark.unit
 # The route each page is served at -> its own manifest, and the short label
 # iOS puts under its Home Screen icon.
 PAGES = {
-    "/": ("/manifests/home.webmanifest", "LifeOS"),
+    "/": ("/manifests/home.webmanifest", "DAYWELL"),
+    "/home": ("/manifests/launcher.webmanifest", "Pages"),
     "/chat": ("/manifests/chat.webmanifest", "Chat"),
     "/crm": ("/manifests/crm.webmanifest", "CRM"),
     "/agents": ("/manifests/agents.webmanifest", "Agents"),
@@ -84,7 +85,7 @@ class TestManifestServing:
         assert client.get(scope).status_code == 200
 
     def test_installed_pages_are_distinguishable_from_each_other(self, client):
-        """Every page installs the same LifeOS mark, so the manifest name is
+        """Every page installs the same DAYWELL mark, so the manifest name is
         the only thing telling two icons apart on a Home Screen."""
         manifests = [client.get(href).json() for href, _ in PAGES.values()]
         names = [m["name"] for m in manifests]
