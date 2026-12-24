@@ -50,7 +50,7 @@ def propose_from(messages: list[dict], events: list[dict]) -> int:
                 continue
             added += store.propose(
                 dedupe_key=f"task:{key}:{deadline['date']}", kind="create_task",
-                title=f"Track deadline {deadline['date']}: {m['subject']}",
+                title=f"Track date {deadline['date']}: {m['subject']}",
                 reason=f"The message says: \"{deadline['evidence']}\"", source=source, demo=m["demo"],
                 params={"description": f"{m['subject']} ({m['sender_name']})", "due_date": deadline["date"]})
         if m["needs_reply"]:

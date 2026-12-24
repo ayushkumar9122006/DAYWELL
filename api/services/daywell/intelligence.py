@@ -20,7 +20,7 @@ CATEGORY_RULES: list[tuple[str, str]] = [
     ("Personal", r"\b(dinner|family|birthday|weekend|catch up)\b"),
 ]
 
-_URGENT = re.compile(r"(?i)\b(urgent|asap|immediately|by end of (the )?day|eod|final (notice|reminder)|expires? (today|tomorrow)|past due)\b")
+_URGENT = re.compile(r"(?i)\b(urgent|asap|immediately|by end of (the )?day|eod|final (notice|reminder)|expires? (today|tomorrow)|past due|(server|service|build|deploy\w*) (failure|failed|down|outage))\b")
 # A question, a polite request, or a sentence that opens with an imperative verb.
 _REQUEST = re.compile(
     r"(?i)(\?\s*$|\b(please|kindly|can you|could you|would you|let (me|us) know)\b|"
@@ -29,11 +29,15 @@ _REQUEST = re.compile(
 _MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 _WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-_DEADLINE_CUE = re.compile(r"(?i)\b(by|before|due|deadline|no later than|until|expires?( on)?)\b")
+# A deadline, or a scheduled session announced as "Date: ..." or "today at ...".
+_DEADLINE_CUE = re.compile(
+    r"(?i)(\b(by|before|due|deadline|no later than|until|expires?( on)?)\b|\bdate\s*:|\b(?=(today|tomorrow) at\b))")
+# Mailing-list footers: whatever such a message asks, replying to it is not the way.
+_LIST_FOOTER = re.compile(r"(?i)\bunsubscribe\b|\b(email|notification) preferences\b")
 _DATE = re.compile(
     r"(?i)\b(?:(?P<iso>\d{4}-\d{2}-\d{2})"
     r"|(?P<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?P<d1>\d{1,2})(?!\d)(?:st|nd|rd|th)?(?:,?\s+(?P<y1>\d{4}))?"
-    r"|(?P<d2>\d{1,2})(?:st|nd|rd|th)?\s+(?P<mon2>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+(?P<y2>\d{4}))?"
+    r"|(?P<d2>\d{1,2})(?:[a-z]{2,3})?\s+(?P<mon2>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+(?P<y2>\d{4}))?"
     r"|(?P<rel>today|tonight|tomorrow|end of (?:the )?week)"
     r"|(?P<wd>monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
 )
@@ -107,7 +111,7 @@ def analyze_message(*, subject: str, text: str, sender: str, sent: date,
     actions = [] if bulk or from_me else extract_action_items(text)
     urgent = not bulk and bool(_URGENT.search(combined))
     no_reply = bool(re.search(r"(?i)\b(no-?reply|do-?not-?reply|notifications?)@", sender))
-    needs_reply = bool(actions) and not from_me and not no_reply
+    needs_reply = bool(actions) and not from_me and not no_reply and not _LIST_FOOTER.search(text)
     reasons = []
     if urgent:
         reasons.append("urgent wording")

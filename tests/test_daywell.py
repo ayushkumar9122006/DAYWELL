@@ -65,6 +65,27 @@ def test_deadlines_are_resolved_from_the_send_date(text, expected):
     assert found[0]["evidence"] == text
 
 
+@pytest.mark.parametrize("text", [
+    "Date: 12th March 2026\nTime: 6 PM",
+    "Date: 12rth March 2026",
+    "The synthetic session starts today at 5 PM.",
+])
+def test_announced_session_dates_are_found(text):
+    expected = "2026-03-10" if "today" in text else "2026-03-12"
+    assert [d["date"] for d in intelligence.extract_deadlines(text, date(2026, 3, 10))] == [expected]
+
+
+@pytest.mark.parametrize("subject,text,urgent,needs_reply", [
+    ("Openings", "Please submit your resume on our portal. Unsubscribe here.", False, False),
+    ("Server failure detected", "A health check timed out.", True, False),
+    ("Outline", "Please send the outline.", False, True),
+])
+def test_list_footers_and_outages(subject, text, urgent, needs_reply):
+    result = intelligence.analyze_message(subject=subject, text=text, sender="alerts@example.com",
+                                          sent=date(2026, 3, 10), from_me=False, bulk=False)
+    assert (result["urgent"], result["needs_reply"]) == (urgent, needs_reply)
+
+
 def test_dates_without_a_deadline_cue_are_not_deadlines():
     assert intelligence.extract_deadlines("We met on March 2.", date(2026, 3, 10)) == []
 
