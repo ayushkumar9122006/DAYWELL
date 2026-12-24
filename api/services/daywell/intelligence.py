@@ -9,7 +9,7 @@ import re
 from datetime import date, datetime, time, timedelta
 
 CATEGORY_RULES: list[tuple[str, str]] = [
-    ("Job applications", r"\b(recruiter|recruiting|your application|applied|job offer|hiring|candidacy|interview (for|with|slot|invitation))\b"),
+    ("Job applications", r"\b(recruiter|recruiting|your (job )?application|applied|job offer|hiring|candidacy|interview (for|with|slot|invitation))\b"),
     ("Internship", r"\binternship|\bintern\b"),
     ("Bills", r"\b(invoice|bill|payment due|amount due|past due|subscription renew\w*)\b"),
     ("Finance", r"\b(bank|statement|transaction|refund|tax|salary|reimbursement|receipt)\b"),
@@ -26,6 +26,11 @@ _REQUEST = re.compile(
     r"(?i)(\?\s*$|\b(please|kindly|can you|could you|would you|let (me|us) know)\b|"
     r"^(confirm|send|submit|reply|rsvp|complete|sign|review|pay|upload|share)\b)"
 )
+# Mass mail that still concerns the reader: an update on their own application, or
+# a dated session. Job-board adverts carry neither.
+_OWN_APPLICATION = re.compile(r"(?i)\b(your (job )?application|applying (for|to)|your interest in the\b[^.]{0,40}\b(intern\w*|position|role))")
+_SESSION = re.compile(r"(?i)\b(orientation|induction|interview|assessment)\b")
+_CAREER = ("Job applications", "Internship")
 _MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 _WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -47,9 +52,7 @@ def sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text or "") if s.strip()]
 
 
-def categorize(subject: str, text: str, sender: str = "", bulk: bool = False) -> str:
-    if bulk:
-        return "Promotions"
+def categorize(subject: str, text: str, sender: str = "") -> str:
     haystack = f"{subject}\n{text[:2000]}\n{sender}"
     for name, pattern in CATEGORY_RULES:
         if re.search(pattern, haystack, re.IGNORECASE):
@@ -107,9 +110,15 @@ def analyze_message(*, subject: str, text: str, sender: str, sent: date,
                     from_me: bool, bulk: bool, unread: bool = False) -> dict:
     """Analysis of one message. ``sent`` anchors relative dates such as "Friday"."""
     combined = f"{subject}. {text}"
-    deadlines = [] if bulk else extract_deadlines(combined, sent)
+    deadlines = extract_deadlines(combined, sent)
+    topic = categorize(subject, text, sender)
+    relevant = bulk and topic in _CAREER and bool(
+        _OWN_APPLICATION.search(combined) or (deadlines and _SESSION.search(combined)))
+    ignored = bulk and not relevant
+    if ignored:
+        deadlines = []
     actions = [] if bulk or from_me else extract_action_items(text)
-    urgent = not bulk and bool(_URGENT.search(combined))
+    urgent = not ignored and bool(_URGENT.search(combined))
     no_reply = bool(re.search(r"(?i)\b(no-?reply|do-?not-?reply|notifications?)@", sender))
     needs_reply = bool(actions) and not from_me and not no_reply and not _LIST_FOOTER.search(text)
     reasons = []
@@ -119,12 +128,14 @@ def analyze_message(*, subject: str, text: str, sender: str, sent: date,
         reasons.append("has a deadline")
     if needs_reply:
         reasons.append("asks for a response")
+    if relevant:
+        reasons.append("mailing-list message about your application or a session")
     if unread and needs_reply:
         reasons.append("unread")
     return {
-        "category": categorize(subject, text, sender, bulk),
+        "category": "Promotions" if ignored else topic,
         "urgent": urgent,
-        "important": not bulk and bool(urgent or deadlines or needs_reply),
+        "important": relevant or (not bulk and bool(urgent or deadlines or needs_reply)),
         "needs_reply": needs_reply,
         "deadlines": deadlines,
         "action_items": actions,

@@ -68,6 +68,8 @@ tools. Long-running autonomous work stays with the
 ## Limits
 
 - Analysis is English keyword heuristics and can miss or misread.
+- Mailing-list mail is Promotions unless it concerns the reader's application or a
+  dated career session. Mass mail worded that way is shown too.
 - Unanswered detection looks only at fetched messages in the date window.
 - No Outlook or Microsoft Calendar.
 - No sign-in: access control is the network boundary, as for the rest of the API.

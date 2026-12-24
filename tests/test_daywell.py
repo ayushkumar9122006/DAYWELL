@@ -99,7 +99,20 @@ def test_only_requests_count_as_action_items(text, asks):
     assert bool(intelligence.extract_action_items(text)) is asks
 
 
-def test_bulk_mail_is_never_important():
+@pytest.mark.parametrize("subject,text,category", [
+    ("Internship orientation", "Date: 12th March 2026. Unsubscribe.", "Internship"),
+    ("Your Job Application: Intern", "We will not move forward.", "Job applications"),
+    ("18 more internship jobs", "Apply by March 12. Unsubscribe.", "Promotions"),
+    ("Weekend interview masterclass offer", "Buy now and save.", "Promotions"),
+])
+def test_mailing_list_mail_about_the_reader_is_important(subject, text, category):
+    result = intelligence.analyze_message(subject=subject, text=text, sender="hr@example.com",
+                                          sent=date(2026, 3, 10), from_me=False, bulk=True)
+    assert (result["category"], result["important"]) == (category, category != "Promotions")
+    assert not result["needs_reply"]
+
+
+def test_unrelated_bulk_mail_is_never_important():
     result = intelligence.analyze_message(subject="URGENT sale", text="Please buy by Friday.",
                                           sender="offers@example.com", sent=date(2026, 3, 10),
                                           from_me=False, bulk=True)

@@ -40,7 +40,7 @@ def propose_from(messages: list[dict], events: list[dict]) -> int:
     today = sources.now().date().isoformat()
     added = 0
     for m in sources.unanswered(messages) + [x for x in messages if x["deadlines"]]:
-        if m["suspicious"] or m["bulk"] or m["from_me"]:
+        if m["suspicious"] or m["from_me"]:
             continue
         key = f"{m['account']}:{m['id']}"
         source = {"type": "email", "title": m["subject"], "from": m["sender"], "date": m["date"],
