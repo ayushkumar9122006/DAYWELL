@@ -72,7 +72,7 @@ def _resolve_date(match: re.Match, ref: date) -> date | None:
         day = int(match["d1"] or match["d2"])
         year = match["y1"] or match["y2"]
         result = date(int(year) if year else ref.year, _MONTHS[mon.lower()], day)
-        # A date without a year that is well in the past means next year.
+        # A yearless date more than 60 days behind the message refers to next year.
         if not year and (ref - result).days > 60:
             result = result.replace(year=ref.year + 1)
         return result

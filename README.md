@@ -59,7 +59,7 @@ Tests:
 - Email and deadline analysis is English keyword heuristics.
 - The server has no sign-in. Keep it on localhost or a private network.
 
-## Future improvements
+## Possible improvements
 
 Microsoft Graph integration, model-assisted classification, memory expiry and an application sign-in.
 
