@@ -28,7 +28,7 @@ class TestDesktopUI:
 
     def test_welcome_screen_visible(self, page: Page):
         """Welcome screen should be visible on load."""
-        expect(page.locator(".welcome h2")).to_have_text("Welcome to LifeOS")
+        expect(page.locator(".welcome h2")).to_have_text("Welcome to DAYWELL")
         expect(page.locator(".welcome-icon")).to_be_visible()
 
     def test_sidebar_visible_on_desktop(self, page: Page):
@@ -100,7 +100,7 @@ class TestMobileUI:
 
     def test_welcome_screen_visible(self, page: Page):
         """Welcome screen should be visible on mobile."""
-        expect(page.locator(".welcome h2")).to_have_text("Welcome to LifeOS")
+        expect(page.locator(".welcome h2")).to_have_text("Welcome to DAYWELL")
 
     def test_sidebar_hidden_by_default(self, page: Page):
         """Sidebar should be hidden on mobile by default."""

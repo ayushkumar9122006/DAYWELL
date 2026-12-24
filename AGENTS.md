@@ -56,6 +56,7 @@ Runs on Linux or macOS. Optionally, a Mac can act as an Apple Data Agent for iMe
 
 | Question | Document |
 |----------|----------|
+| How does the DAYWELL workspace at `/` work? | [specs/technical/daywell.md](docs/specs/technical/daywell.md) |
 | How is data modeled? | [specs/product/data-model.md](docs/specs/product/data-model.md) |
 | What API endpoints exist? | [specs/product/api-reference.md](docs/specs/product/api-reference.md) |
 | What must not break for external chat clients? | [specs/technical/client-surfaces.md](docs/specs/technical/client-surfaces.md) |

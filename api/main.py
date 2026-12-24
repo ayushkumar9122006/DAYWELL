@@ -64,7 +64,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from api.routes import search, ask, calendar, gmail, drive, people, chat, briefings, admin, conversations, memories, imessage, crm, slack, photos, reminders, scheduler, tasks, monarch, investments, jobs, perf, agents, agent_assignment, vault, fitness, voice, agent_proxy, hermes_proxy, journal, journal_trends, journal_ingest, home, external_approvals
+from api.routes import search, ask, calendar, gmail, drive, people, chat, briefings, admin, conversations, memories, imessage, crm, slack, photos, reminders, scheduler, tasks, monarch, investments, jobs, perf, agents, agent_assignment, vault, fitness, voice, agent_proxy, hermes_proxy, journal, journal_trends, journal_ingest, home, external_approvals, daywell
 from api.services.log_redaction import configure_telegram_log_redaction, install_query_string_redaction_filter
 from api.services.route_timing import RouteTimingMiddleware
 from api.services.request_origin import RequestOriginMiddleware, TrustedOrigins
@@ -556,6 +556,7 @@ app.include_router(journal_trends.router)
 app.include_router(journal_ingest.router)
 app.include_router(home.router)
 app.include_router(external_approvals.router)
+app.include_router(daywell.router)
 
 # Serve static files
 web_dir = Path(__file__).parent.parent / "web"
@@ -1176,7 +1177,16 @@ async def web_manifest():
 
 @app.get("/")
 async def root():
-    """Serve the homepage."""
+    """Serve the DAYWELL workspace."""
+    workspace_path = Path(__file__).parent.parent / "web" / "daywell.html"
+    if workspace_path.exists():
+        return FileResponse(str(workspace_path))
+    return await launcher_page()
+
+
+@app.get("/home")
+async def launcher_page():
+    """Serve the page launcher."""
     home_path = Path(__file__).parent.parent / "web" / "home.html"
     if home_path.exists():
         return FileResponse(str(home_path))

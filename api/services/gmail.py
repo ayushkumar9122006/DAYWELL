@@ -44,6 +44,7 @@ class EmailMessage:
     cc: Optional[str] = None
     labels: list[str] = field(default_factory=list)
     bulk: bool = False
+    attachments: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         """Convert to dict for API response."""
@@ -558,12 +559,23 @@ class GmailService:
                 cc=cc_header if cc_header else None,
                 labels=labels,
                 bulk=is_bulk_mail(lowered_headers),
+                attachments=self._attachment_names(payload),
                 source_account=self.account_type.value,
             )
 
         except Exception as e:
             logger.warning(f"Failed to parse message: {e}")
             return None
+
+    @staticmethod
+    def _walk_parts(payload: dict):
+        """Every MIME part of a payload, depth first, including the payload itself."""
+        yield payload
+        for part in payload.get("parts", []):
+            yield from GmailService._walk_parts(part)
+
+    def _attachment_names(self, payload: dict) -> list[str]:
+        return [p["filename"] for p in self._walk_parts(payload) if p.get("filename")]
 
     def _extract_body(self, payload: dict) -> Optional[str]:
         """
@@ -573,49 +585,28 @@ class GmailService:
             payload: Message payload dict
 
         Returns:
-            Plain text body or None
+            Plain text body (raw HTML when there is no plain part), or None
         """
-        # Try direct body
-        body_data = payload.get("body", {}).get("data")
-        if body_data:
+        def decode(data: Optional[str]) -> Optional[str]:
+            if not data:
+                return None
             try:
-                return base64.urlsafe_b64decode(body_data).decode("utf-8")
+                return base64.urlsafe_b64decode(data).decode("utf-8", errors="replace")
             except Exception:
-                pass
+                return None
 
-        # Try parts (multipart messages)
-        parts = payload.get("parts", [])
-        for part in parts:
-            mime_type = part.get("mimeType", "")
-            if mime_type == "text/plain":
-                data = part.get("body", {}).get("data")
-                if data:
-                    try:
-                        return base64.urlsafe_b64decode(data).decode("utf-8")
-                    except Exception:
-                        pass
+        # A single-part message carries its body directly.
+        direct = decode(payload.get("body", {}).get("data"))
+        if direct:
+            return direct
 
-            # Recursive for nested parts
-            nested_parts = part.get("parts", [])
-            for nested in nested_parts:
-                if nested.get("mimeType") == "text/plain":
-                    data = nested.get("body", {}).get("data")
-                    if data:
-                        try:
-                            return base64.urlsafe_b64decode(data).decode("utf-8")
-                        except Exception:
-                            pass
-
-        # Fall back to HTML if no plain text
-        for part in parts:
-            if part.get("mimeType") == "text/html":
-                data = part.get("body", {}).get("data")
-                if data:
-                    try:
-                        # Return raw HTML - could strip tags if needed
-                        return base64.urlsafe_b64decode(data).decode("utf-8")
-                    except Exception:
-                        pass
+        # Prefer plain text at any depth, then HTML. Attached files are not the body.
+        for wanted in ("text/plain", "text/html"):
+            for part in self._walk_parts(payload):
+                if part.get("mimeType") == wanted and not part.get("filename"):
+                    text = decode(part.get("body", {}).get("data"))
+                    if text:
+                        return text
 
         return None
 
