@@ -29,7 +29,8 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 # The route each page is served at -> its HTML file and its own manifest.
 PAGES = {
-    "/": ("home.html", "/manifests/home.webmanifest"),
+    "/": ("daywell.html", "/manifests/home.webmanifest"),
+    "/home": ("home.html", "/manifests/launcher.webmanifest"),
     "/chat": ("index.html", "/manifests/chat.webmanifest"),
     "/crm": ("crm.html", "/manifests/crm.webmanifest"),
     "/agents": ("agents.html", "/manifests/agents.webmanifest"),

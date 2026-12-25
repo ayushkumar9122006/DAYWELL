@@ -156,6 +156,12 @@ class Memory:
     # marks a memory saved by a connected OAuth app. App-sourced memories stay
     # searchable but are never added to the chat system prompt.
     source: Optional[str] = None
+    # Optional end date: a memory past it is neither listed nor recalled.
+    expires_at: Optional[datetime] = None
+
+    @property
+    def is_live(self) -> bool:
+        return self.is_active and (self.expires_at is None or self.expires_at > datetime.now())
 
     @property
     def is_operator_memory(self) -> bool:
@@ -172,6 +178,7 @@ class Memory:
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
             "is_active": self.is_active,
             **({"source": self.source} if self.source else {}),
+            **({"expires_at": self.expires_at.isoformat()} if self.expires_at else {}),
         }
 
 
@@ -276,6 +283,7 @@ class MemoryStore:
             updated_at=updated_at or datetime.now(),
             is_active=data.get("is_active", True),
             source=data.get("source") or None,
+            expires_at=datetime.fromisoformat(data["expires_at"]) if data.get("expires_at") else None,
         )
 
     def create_memory(
@@ -320,7 +328,7 @@ class MemoryStore:
             Memory object or None if not found
         """
         memory = self._memories.get(memory_id)
-        if memory and memory.is_active:
+        if memory and memory.is_live:
             return memory
         return None
 
@@ -335,7 +343,7 @@ class MemoryStore:
         Returns:
             List of Memory objects
         """
-        memories = [m for m in self._memories.values() if m.is_active]
+        memories = [m for m in self._memories.values() if m.is_live]
 
         if category:
             memories = [m for m in memories if m.category == category]
@@ -370,12 +378,31 @@ class MemoryStore:
             updated_at=datetime.now(),
             is_active=True,
             source=memory.source,
+            expires_at=memory.expires_at,
         )
 
         self._memories[memory_id] = updated
         self._save()
 
         return updated
+
+    def set_expiry(self, memory_id: str, expires_at: Optional[datetime]) -> Optional[Memory]:
+        """Set or clear when a memory stops being used. Returns None if not found."""
+        memory = self._memories.get(memory_id)
+        if not memory or not memory.is_active:
+            return None
+        memory.expires_at = expires_at
+        memory.updated_at = datetime.now()
+        self._save()
+        return memory
+
+    def find_duplicate(self, content: str) -> Optional[Memory]:
+        """A live memory saying the same thing, ignoring case, spacing and final punctuation."""
+        def normal(text: str) -> str:
+            return " ".join(text.lower().split()).rstrip(".!")
+
+        wanted = normal(content)
+        return next((m for m in self._memories.values() if m.is_live and normal(m.content) == wanted), None)
 
     def delete_memory(self, memory_id: str) -> bool:
         """
@@ -545,7 +572,7 @@ class MemoryStore:
         empty result to a user need that to avoid reporting a relevance miss as a
         memory the system lost. See MemorySearchStats.
         """
-        total_saved = sum(1 for m in self._memories.values() if m.is_active)
+        total_saved = sum(1 for m in self._memories.values() if m.is_live)
 
         def _stats(searched=0, matched=0, near_misses=0, semantic_available=True):
             return MemorySearchStats(

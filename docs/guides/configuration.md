@@ -1,7 +1,7 @@
 # Configuration Guide
 
 **Status:** Complete
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-25
 **Audience:** Operators
 
 **This is the single authoritative reference for every `LIFEOS_*` environment variable and the third-party service variables (`ANTHROPIC_API_KEY`, `OLLAMA_*`, `SLACK_*`, `TELEGRAM_*`, `MONARCH_*`) that LifeOS reads.** Other guides reference this file rather than restating defaults — when documentation conflicts, this file wins (and `config/settings.py` wins over both, since the code is the source of truth).
@@ -29,6 +29,10 @@ Each section corresponds roughly to a section in [`config/settings.py`](../../co
 | `LIFEOS_BACKUP_KEEP` | int | `2` | Nightly snapshots retained per database. Older ones are pruned only after a fully successful sync whose newest snapshot passes an integrity check, so repeated failures cannot rotate away the last good copy. |
 | `TAILNET_HTTPS_URL` | str | — | Your machine's Tailscale HTTPS URL (no port), e.g. `https://<your-machine>.<tailnet>.ts.net`. Used by `scripts/setup-tailscale.sh` status output, and returned as `secure_url` by `GET /api/chat/config` so `/chat` can offer a one-tap link here when the mic is blocked by an insecure context. **Open `/chat` on this URL for voice** — the mic requires HTTPS. |
 | `LIFEOS_API_TRUSTED_ORIGINS` | str | — | Comma-separated browser origins (`scheme://host[:port]`) allowed to make state-changing API requests, beyond loopback, the `TAILNET_HTTPS_URL` host (any port) and the CORS origins. A browser request the browser marks cross-site, or whose `Origin` is not one of these, is refused with `403`. Clients that are not browsers are unaffected. Add an origin here only for a page served elsewhere that calls this API. |
+| `LIFEOS_MS_CLIENT_ID` | str | — | Client ID of a Microsoft Entra app registration with public client flows allowed. Enables connecting Outlook in the workspace. |
+| `LIFEOS_MS_TENANT` | str | `common` | Microsoft tenant used for Outlook sign-in. |
+| `LIFEOS_ACCESS_PASSWORD` | str | — | When set, browsers, proxied requests and other machines need HTTP Basic sign-in with this password (any user name). Direct loopback programs, `/health` and routes with their own bearer token are exempt. Protects the password only over HTTPS or a private network. |
+| `LIFEOS_DAYWELL_DEMO` | str | — | Set to `off` to show no demonstration data when no Google account is connected. |
 | `LIFEOS_VOICE_GATEWAY_URL` | str | `http://127.0.0.1:9788` | whisper-relay base URL; LifeOS reverse-proxies `/api/voice/*` here (ADR-016). |
 | `LIFEOS_VOICE_ENDPOINT_SILENCE_MS` | int | `1600` | Trailing silence (ms) after speech in auto-mode voice recording before a candidate turn-endpoint check runs. Client-side timing only, read via `GET /api/chat/config`. |
 | `LIFEOS_VOICE_ENDPOINT_HARD_CAP_MS` | int | `3000` | Continuous silence (ms) in auto-mode voice recording that finalizes the turn regardless of the completeness check. Client-side timing only. |

@@ -1816,6 +1816,23 @@ class Settings(BaseSettings):
         description="Path to the Apple Health export JSON written by the iOS Shortcut "
                     "(e.g. a synced ~/Code/Sync/health/health.json). Imported nightly."
     )
+    access_password: str = Field(
+        default="",
+        alias="LIFEOS_ACCESS_PASSWORD",
+        description="Password for browsers and non-local callers (HTTP Basic). Empty disables sign-in."
+    )
+
+    ms_client_id: str = Field(
+        default="",
+        alias="LIFEOS_MS_CLIENT_ID",
+        description="Microsoft app registration (client) ID for Outlook. Empty disables Outlook."
+    )
+    ms_tenant: str = Field(
+        default="common",
+        alias="LIFEOS_MS_TENANT",
+        description="Microsoft tenant for Outlook sign-in."
+    )
+
     health_ingest_token: str = Field(
         default="",
         alias="LIFEOS_HEALTH_INGEST_TOKEN",

@@ -766,3 +766,24 @@ class TestGmailDraftAPI:
             response = client.post("/api/gmail/send", json={"draft_id": "draft123"})
 
             assert response.status_code == 500
+
+
+@pytest.mark.unit
+def test_nested_multipart_body_prefers_plain_text_and_lists_attachments():
+    import base64
+
+    from api.services.gmail import GmailService
+
+    def data(text):
+        return {"data": base64.urlsafe_b64encode(text.encode()).decode()}
+
+    payload = {"mimeType": "multipart/mixed", "parts": [
+        {"mimeType": "multipart/related", "parts": [{"mimeType": "multipart/alternative", "parts": [
+            {"mimeType": "text/html", "body": data("<p>html</p>")},
+            {"mimeType": "text/plain", "body": data("plain")},
+        ]}]},
+        {"mimeType": "text/plain", "filename": "notes.txt", "body": data("attached")},
+    ]}
+    service = GmailService()
+    assert service._extract_body(payload) == "plain"
+    assert service._attachment_names(payload) == ["notes.txt"]

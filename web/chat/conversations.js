@@ -266,7 +266,7 @@ export function newChat() {
   elements.messagesEl.innerHTML = `
                 <div class="welcome">
                     <div class="welcome-icon">🧠</div>
-                    <h2>Welcome to LifeOS</h2>
+                    <h2>Welcome to DAYWELL</h2>
                     <p>Your personal knowledge assistant. Ask about your notes, calendar, emails, or anything in your vault.</p>
                     <div class="suggestions">
                         <button class="suggestion" onclick="askQuestion('What\\'s on my calendar tomorrow?')">📅 Calendar tomorrow</button>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="DAYWELL">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#14181f">
+    <title>DAYWELL</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifests/home.webmanifest">
+    <link rel="stylesheet" href="/static/daywell/app.css">
+</head>
+<body>
+    <a class="skip" href="#view">Skip to content</a>
+    <div class="shell">
+        <aside class="side">
+            <div class="brand">DAYWELL<small>A clearer view of everything in your day.</small></div>
+            <nav id="nav" aria-label="Workspace"></nav>
+            <div class="side-foot">
+                <a href="/chat">Chat</a><a href="/agents">Agent board</a><a href="/home">All pages</a>
+                <button type="button" id="theme" class="ghost">Toggle theme</button>
+            </div>
+        </aside>
+        <main>
+            <div id="banner" class="banner" hidden></div>
+            <div id="view" tabindex="-1" aria-live="polite"></div>
+        </main>
+    </div>
+    <dialog id="dialog"></dialog>
+    <script src="/static/daywell/app.js"></script>
+</body>
+</html>

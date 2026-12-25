@@ -1,16 +1,102 @@
-# LifeOS
+# DAYWELL
 
-**Your personal operating system, built from the digital exhaust of your life.**
+**A clearer view of everything in your day.**
 
-LifeOS is a self-hosted AI assistant that connects to your Gmail, Google Calendar, Google Docs/Sheets/Drive, iMessage, phone calls, WhatsApp, Slack, Obsidian vault, Granola meeting transcripts, iPhotos, LinkedIn, Apple contacts, Monarch finances, and Apple Health — then makes all of it **available and actionable through natural language.**
+DAYWELL is a self-hosted personal AI operating system. It brings mail, calendar, tasks, memory and documents into one workspace, suggests what needs attention, and acts only when you approve. It is built on LifeOS ([license](LICENSE)); configuration keys and scripts keep the `LIFEOS_` prefix, and the sections below from "What You Can Do" describe that underlying platform.
 
-**Front doors:** a web chat, Telegram, voice (wake word or push-to-talk, from a browser or an iOS Home Screen app), any MCP client (Claude Desktop, Claude Code), or a [Hermes](docs/specs/technical/client-surfaces.md) gateway that fronts your persona bots and falls back to LifeOS's native pipeline if Hermes is unreachable. It can answer from your data, take action on your behalf (draft email, schedule things, edit files), and hand long tasks to an autonomous agent that works while you don't — and reports back with a pull request when the work touches code.
+## The problem
 
-All of your data is indexed and stored **locally** — your vault, messages, photos, financial summaries, and health data never leave your machine. By default, orchestration and synthesis call the Claude API (`LIFEOS_LLM_BACKEND=anthropic`, the default), which sends the current query and its retrieved context to Anthropic. For a no-API-key path, `LIFEOS_LLM_BACKEND=local` routes everything through a local llama-server on your own hardware, and `LIFEOS_LLM_BACKEND=remote` points at any OpenAI-compatible hosted provider (e.g. Fireworks) instead. A nightly sync pulls from your data sources, indexes everything for hybrid search (semantic + keyword), and keeps your relationship graph fresh.
+Deadlines, replies and meeting context are spread across a mailbox, a calendar, notes and task lists. Finding them takes searching, and commitments get dropped between tools.
 
-> **New here?** Jump to [Quick Start](#quick-start), or the [Installation Guide](docs/guides/installation.md) for the full walkthrough (including a minimal "just an API key and a vault" path).
+## Workspace features
+
+- **Overview**: daily briefing with priorities, meetings, conflicts, important and unanswered mail, deadlines and attachments, plus a weekly review.
+- **Unified Inbox**: search by keyword, sender, date and category; urgent, unanswered and deadline filters; full conversations.
+- **Calendar**: day, week and month ranges, conflict detection, free time, "Prepare me".
+- **Knowledge Hub**: a coordinator routes each question to email, calendar, task, document and memory specialists and shows every source.
+- **Action Center**: task, reply draft, email send, calendar block and memory actions, each needing approval, with an audit trail.
+- **Tasks, Personal Memory, Agent Activity, Integrations, Settings.**
+
+Without a connected Google account the workspace shows clearly labelled demonstration data. How it works: [DAYWELL workspace spec](docs/specs/technical/daywell.md).
+
+- **Meeting preparation** that separates retrieved facts, inferences and suggested questions.
+- **Outlook** mail and calendar once you register a Microsoft app and connect it.
+- **Document upload** (text, Markdown, CSV) into the searchable vault, and browser notifications while the page is open.
+- **Optional sign-in**: set `LIFEOS_ACCESS_PASSWORD` to require a password from browsers and other devices.
+
+## Screenshots
+
+Demonstration data.
+
+<img src="docs/images/daywell/overview.png" width="800" alt="Overview with the daily briefing">
+<img src="docs/images/daywell/actions.png" width="800" alt="Action Center with suggestions awaiting approval">
+<img src="docs/images/daywell/calendar.png" width="800" alt="Month calendar">
+
+## Workspace architecture
+
+```mermaid
+flowchart LR
+    UI[Workspace at /] --> API["/api/daywell"]
+    API --> Brief[Briefing and notices]
+    API --> Coord[Coordinator]
+    API --> Queue[Approval queue]
+    Coord --> Agents[Email · Calendar · Task · Document · Memory]
+    Brief --> Sources[Sources: live or demo]
+    Agents --> Sources
+    Sources --> Google[Gmail and Google Calendar]
+    Sources --> Search[Hybrid search over the vault]
+    Queue -- after approval --> Writes[Gmail · Calendar · Tasks · Memory]
+```
+
+## Run DAYWELL
+
+```bash
+python3 -m venv ~/.venvs/lifeos
+```
+
+```bash
+~/.venvs/lifeos/bin/pip install -r requirements.txt
+```
+
+```bash
+cp .env.example .env
+```
+
+```bash
+./scripts/chromadb.sh start
+```
+
+```bash
+./scripts/server.sh start
+```
+
+Open `http://localhost:8000/`. To connect Gmail and Calendar, put your Google OAuth client file at `config/credentials-personal.json`, then run:
+
+```bash
+~/.venvs/lifeos/bin/python scripts/authenticate_google.py
+```
+
+Tests:
+
+```bash
+./scripts/test.sh
+```
+
+## Known limitations
+
+- Outlook is tested against a stand-in for Microsoft Graph, not a real account.
+- Email and deadline analysis is English keyword heuristics.
+- Sign-in is off until `LIFEOS_ACCESS_PASSWORD` is set, and protects the password only over HTTPS or a private network.
+
+## Roadmap
+
+Microsoft Graph integration, model-assisted classification, PDF and Word upload, and notifications while the page is closed.
 
 ---
+
+The rest of this README covers the LifeOS platform underneath.
+
+All of your data is indexed and stored **locally**. Which language model sees a query depends on `LIFEOS_LLM_BACKEND` (`anthropic`, `local` or `remote`).
 
 ## What You Can Do
 
