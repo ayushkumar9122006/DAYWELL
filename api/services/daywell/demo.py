@@ -33,7 +33,14 @@ def demo_messages(now: datetime) -> list[dict]:
         ("demo-m5", "demo-t5", "Sam Lee", "sam.lee@example.com", "Project roadmap review",
          "Sharing the roadmap notes from our project review. No action needed.", -3, 14, False, False, []),
     ]
-    return [{
+    asked = {
+        "id": "demo-m6", "thread_id": "demo-t6", "sender_name": "You", "sender": DEMO_ME,
+        "subject": "Application status: Data Intern", "body": "Hello, is there any update on my application?",
+        "snippet": "Hello, is there any update on my application?", "date": _at(now, -6, 10).isoformat(),
+        "unread": False, "bulk": False, "from_me": True, "attachments": [], "account": "demo",
+        "provider": "gmail", "link": None, "demo": True,
+    }
+    return [asked] + [{
         "id": mid, "thread_id": tid, "sender_name": name, "sender": email, "subject": subject,
         "body": body, "snippet": body.replace("\n", " ")[:160],
         "date": min(_at(now, days, hour), now).isoformat(), "unread": unread, "bulk": bulk,

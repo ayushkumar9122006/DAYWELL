@@ -28,6 +28,7 @@ EDITABLE = {
     "send_draft": set(),  # what is sent is exactly the draft that was reviewed
     "create_event": {"title", "start", "end"},
     "remember": {"content"},
+    "notice": set(),  # something to look at; approving only acknowledges it
 }
 OPEN_STATES = ("pending", "snoozed", "failed")
 _EMAIL = re.compile(r"^[^@\s,<>]+@[^@\s,<>]+\.[^@\s,<>]+$")
@@ -235,10 +236,15 @@ def _execute(kind: str, params: dict) -> dict:
         task = get_task_manager().create(description=" ".join(params["description"].split()),
                                          due_date=params.get("due_date") or None, tags=["daywell"])
         return {"message": f"Task created ({task.id})."}
+    if kind == "notice":
+        return {"message": "Acknowledged."}
     if kind == "remember":
         from api.services.memory_store import get_memory_store
 
-        get_memory_store().create_memory(params["content"])
+        store = get_memory_store()
+        if store.find_duplicate(params["content"]):
+            return {"message": "Already in memory."}
+        store.create_memory(params["content"])
         return {"message": "Saved to memory."}
     if kind == "create_draft":
         from api.services.gmail import get_gmail_service

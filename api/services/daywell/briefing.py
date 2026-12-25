@@ -34,6 +34,45 @@ def reply_template(message: dict) -> str:
             f"[Add your answer here.]\n\nBest regards")
 
 
+FOLLOW_UP_AFTER_DAYS = 4
+
+
+def awaiting_their_reply(messages: list[dict]) -> list[dict]:
+    """Threads where our message is the newest, asks something, and is days old."""
+    latest: dict[tuple, dict] = {}
+    for message in messages:  # newest first
+        latest.setdefault((message["account"], message["thread_id"]), message)
+    cutoff = sources.now() - timedelta(days=FOLLOW_UP_AFTER_DAYS)
+    return [m for m in latest.values() if m["from_me"] and "?" in m["body"]
+            and datetime.fromisoformat(m["date"]) <= cutoff]
+
+
+def propose_notices(messages: list[dict], events: list[dict], tasks: list, demo: bool) -> int:
+    """Conflicts, overdue tasks and quiet conversations: things to look at."""
+    store = get_action_store()
+    today = sources.now().date().isoformat()
+    found = []
+    for c in intelligence.find_conflicts(events):
+        first, second = c["first"], c["second"]
+        found.append((f"conflict:{first['id']}:{second['id']}", f"Two meetings overlap: {first['title']}",
+                      f"{second['title']} starts before {first['title']} ends.",
+                      {"type": "calendar", "title": second["title"], "date": second["start"],
+                       "link": second["link"]}, demo))
+    for t in tasks:  # tasks are the user's own, never demonstration data
+        if t.status not in _DONE and t.due_date and t.due_date < today:
+            found.append((f"overdue:{t.id}:{t.due_date}", f"Overdue: {t.description}",
+                          f"This task was due {t.due_date}.",
+                          {"type": "task", "title": t.description, "date": t.due_date}, demo))
+    for m in awaiting_their_reply(messages):
+        found.append((f"followup:{m['account']}:{m['id']}", f"Consider following up: {m['subject']}",
+                      "You asked something and no reply has arrived.",
+                      {"type": "email", "title": m["subject"], "date": m["date"], "link": m["link"],
+                       "thread_id": m["thread_id"], "account": m["account"]}, m["demo"]))
+    return sum(store.propose(dedupe_key=key, kind="notice", title=title, reason=reason,
+                             source=source, params={}, demo=is_demo)
+               for key, title, reason, source, is_demo in found)
+
+
 def propose_from(messages: list[dict], events: list[dict]) -> int:
     """Turn findings into pending suggestions. Returns how many were new."""
     store = get_action_store()
@@ -92,6 +131,7 @@ def daily() -> dict:
     events, cal_warnings = sources.fetch_events(midnight, midnight + timedelta(days=7))
     tasks, task_warnings = load_tasks()
     propose_from(messages, events)
+    propose_notices(messages, events, tasks, demo=sources.mode() == "demo")
 
     open_tasks = [t for t in tasks if t.status not in _DONE]
     overdue = [task_view(t) for t in open_tasks if t.due_date and t.due_date < today.isoformat()]

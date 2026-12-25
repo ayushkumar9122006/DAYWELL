@@ -16,6 +16,7 @@ page launcher is at `/home`.
 | `api/services/daywell/briefing.py` | Daily briefing, weekly review, suggestions |
 | `api/services/daywell/coordinator.py` | Routes a request to specialists and merges results |
 | `api/services/daywell/actions.py` | Approval queue, audit trail, run records |
+| `api/services/daywell/prep.py` | Meeting preparation |
 | `api/services/daywell/safety.py` | HTML to text, instruction-like text flag, prompt fencing |
 
 Tasks and memories use the existing `/api/tasks` and `/api/memories` routes.
@@ -43,8 +44,9 @@ Action parameters can include a drafted message, so `daywell.db` is private data
 
 ## Approval
 
-Action kinds are `create_task`, `create_draft`, `send_draft`, `create_event`
-and `remember`. Statuses are `pending`, `snoozed`, `executing`, `succeeded`,
+Action kinds are `create_task`, `create_draft`, `send_draft`, `create_event`,
+`remember` and `notice` (a conflict, overdue task or quiet conversation to
+acknowledge). Statuses are `pending`, `snoozed`, `executing`, `succeeded`,
 `failed`, `rejected` and `simulated`.
 
 - `approve` claims the row with one conditional update, so it executes at most once.
@@ -65,6 +67,20 @@ runs only when the user turns on the summary; it receives fenced excerpts and no
 tools. Long-running autonomous work stays with the
 [agent worker](agent-worker.md).
 
+## Sign-in
+
+`api/services/access_control.py` covers the whole API when
+`LIFEOS_ACCESS_PASSWORD` is set. Direct loopback programs, `/health` and the
+routes with their own bearer token are exempt. Ten wrong passwords from one
+address within five minutes are answered with 429. Callers behind one local
+proxy share that limit.
+
+## Meeting preparation and memory
+
+`prep.py` returns retrieved facts, an inferred purpose and suggested questions
+as separate fields. A memory may carry an end date; past it, it is neither listed
+nor recalled. The workspace refuses a memory that repeats a live one.
+
 ## Limits
 
 - Analysis is English keyword heuristics and can miss or misread.
@@ -72,9 +88,7 @@ tools. Long-running autonomous work stays with the
   dated career session. Mass mail worded that way is shown too.
 - Unanswered detection looks only at fetched messages in the date window.
 - No Outlook or Microsoft Calendar.
-- No sign-in: access control is the network boundary, as for the rest of the API.
-  Any process that can reach the port can call these routes.
-- Memories do not expire.
+- Without `LIFEOS_ACCESS_PASSWORD`, access control is the network boundary.
 
 ## Related Documents
 

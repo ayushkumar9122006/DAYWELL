@@ -42,3 +42,7 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin-top:6px
   .side-foot { flex-direction:row; flex-wrap:wrap; margin:0; align-items:center; }
   main { padding:16px; } .grid { grid-template-columns:1fr; }
 }
+.badge { display:inline-block; margin-left:6px; min-width:20px; padding:0 6px; border-radius:999px; background:var(--warn-bg); color:var(--warn); font-size:12px; text-align:center; }
+.month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+.day { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px; min-height:84px; overflow:hidden; }
+.day .meta { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; }

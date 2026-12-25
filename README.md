@@ -19,6 +19,33 @@ Deadlines, replies and meeting context are spread across a mailbox, a calendar, 
 
 Without a connected Google account the workspace shows clearly labelled demonstration data. How it works: [DAYWELL workspace spec](docs/specs/technical/daywell.md).
 
+- **Meeting preparation** that separates retrieved facts, inferences and suggested questions.
+- **Optional sign-in**: set `LIFEOS_ACCESS_PASSWORD` to require a password from browsers and other devices.
+
+## Screenshots
+
+Demonstration data.
+
+<img src="docs/images/daywell/overview.png" width="800" alt="Overview with the daily briefing">
+<img src="docs/images/daywell/actions.png" width="800" alt="Action Center with suggestions awaiting approval">
+<img src="docs/images/daywell/calendar.png" width="800" alt="Month calendar">
+
+## Workspace architecture
+
+```mermaid
+flowchart LR
+    UI[Workspace at /] --> API["/api/daywell"]
+    API --> Brief[Briefing and notices]
+    API --> Coord[Coordinator]
+    API --> Queue[Approval queue]
+    Coord --> Agents[Email · Calendar · Task · Document · Memory]
+    Brief --> Sources[Sources: live or demo]
+    Agents --> Sources
+    Sources --> Google[Gmail and Google Calendar]
+    Sources --> Search[Hybrid search over the vault]
+    Queue -- after approval --> Writes[Gmail · Calendar · Tasks · Memory]
+```
+
 ## Run DAYWELL
 
 ```bash
@@ -57,11 +84,11 @@ Tests:
 
 - No Outlook or Microsoft Calendar.
 - Email and deadline analysis is English keyword heuristics.
-- The server has no sign-in. Keep it on localhost or a private network.
+- Sign-in is off until `LIFEOS_ACCESS_PASSWORD` is set, and protects the password only over HTTPS or a private network.
 
 ## Roadmap
 
-Microsoft Graph integration, model-assisted classification, memory expiry and an application sign-in.
+Microsoft Graph integration, model-assisted classification, document upload and push notifications.
 
 ---
 

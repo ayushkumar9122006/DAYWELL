@@ -13,8 +13,9 @@ from typing import Optional
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from api.services.daywell import briefing, coordinator, intelligence, sources
+from api.services.daywell import briefing, coordinator, intelligence, prep, sources
 from api.services.daywell.actions import ActionError, get_action_store
+from api.services.memory_store import get_memory_store
 from api.routes.memories import CONNECTED_APP_HEADER
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,27 @@ class ApproveRequest(BaseModel):
 
 class SnoozeRequest(BaseModel):
     minutes: int = Field(ge=5, le=60 * 24 * 30)
+
+
+class MemoryRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+    expires_on: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class ExpiryRequest(BaseModel):
+    expires_on: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _end_of_day(day: Optional[str]) -> Optional[datetime]:
+    if not day:
+        return None
+    try:
+        end = datetime.fromisoformat(f"{day}T23:59:59")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Not a date") from None
+    if end < datetime.now():
+        raise HTTPException(status_code=422, detail="The expiry date is in the past")
+    return end
 
 
 def _refuse_apps(connected_app: Optional[str]) -> None:
@@ -176,6 +198,42 @@ def snooze(action_id: str, body: SnoozeRequest,
     return _action(lambda: get_action_store().snooze(action_id, until))
 
 
+@router.get("/prepare")
+def prepare(event_id: str = Query(min_length=1, max_length=300)):
+    result = prep.prepare(event_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Meeting not found in the next 6 weeks")
+    return result
+
+
+@router.get("/memories")
+def memories():
+    return {"memories": [m.to_dict() for m in get_memory_store().list_memories(limit=500)]}
+
+
+@router.post("/memories")
+def remember(body: MemoryRequest, connected_app: Optional[str] = Header(None, alias=CONNECTED_APP_HEADER)):
+    _refuse_apps(connected_app)
+    store = get_memory_store()
+    if store.find_duplicate(body.content):
+        raise HTTPException(status_code=409, detail="That is already remembered.")
+    expires = _end_of_day(body.expires_on)
+    memory = store.create_memory(body.content.strip())
+    if expires:
+        store.set_expiry(memory.id, expires)
+    return memory.to_dict()
+
+
+@router.put("/memories/{memory_id}/expiry")
+def expiry(memory_id: str, body: ExpiryRequest,
+           connected_app: Optional[str] = Header(None, alias=CONNECTED_APP_HEADER)):
+    _refuse_apps(connected_app)
+    memory = get_memory_store().set_expiry(memory_id, _end_of_day(body.expires_on))
+    if not memory:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    return memory.to_dict()
+
+
 @router.get("/integrations")
 def integrations():
     from config.settings import settings
@@ -184,7 +242,7 @@ def integrations():
     state = f"Connected: {', '.join(connected)}" if connected else "Not connected"
     setup = ("Add config/credentials-personal.json from Google Cloud Console, then run "
              "scripts/authenticate_google.py.")
-    return {"mode": sources.mode(), "integrations": [
+    return {"mode": sources.mode(), "sign_in": bool(settings.access_password), "integrations": [
         {"name": "Gmail", "connected": bool(connected), "status": state, "setup": setup},
         {"name": "Google Calendar", "connected": bool(connected), "status": state, "setup": setup},
         {"name": "Google Drive", "connected": bool(connected), "status": state, "setup": setup},

@@ -85,6 +85,38 @@ async function openThread(threadId, account) {
   dialog.showModal();
 }
 
+async function openPrep(eventId) {
+  const p = await api(`/api/daywell/prepare?event_id=${encodeURIComponent(eventId)}`);
+  const rows = (items, fmt) => (items.length ? items.map((i) => h('div', { class: 'item' }, fmt(i))) : h('p', { class: 'meta' }, 'None found.'));
+  const f = p.facts;
+  dialog.replaceChildren(h('h2', {}, `Prepare: ${p.event.title}`), meta(when(p.event.start), p.event.location), ...warnings(p.warnings),
+    h('h2', {}, 'Retrieved'), meta(`Participants: ${f.participants.join(', ') || 'none listed'}`),
+    p.event.description ? h('p', {}, p.event.description) : null,
+    h('h2', {}, 'Related email'), rows(f.emails, (m) => [h('div', { class: 'item-title' }, m.subject), meta(m.sender_name, when(m.date), m.demo ? 'demo' : ''), h('div', {}, m.summary), m.attachments.length ? meta(`Attachments: ${m.attachments.join(', ')}`) : null]),
+    h('h2', {}, 'Documents and notes'), rows(f.documents, (d) => [h('div', { class: 'item-title' }, d.title), meta(d.date, d.demo ? 'demo' : ''), h('div', {}, d.excerpt)]),
+    h('h2', {}, 'Saved memories'), rows(f.memories, (m) => m.title),
+    h('h2', {}, 'Dates mentioned in mail'), rows(f.dates_in_mail, (d) => d),
+    h('h2', {}, 'Inferred'), h('p', {}, p.inferred.purpose),
+    h('h2', {}, 'Suggested questions (generated)'), rows(p.suggestions, (q) => q),
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => dialog.close() }, 'Close')));
+  dialog.showModal();
+}
+
+function monthGrid(data) {
+  const first = new Date(`${data.start}T12:00:00Z`);
+  const lead = (first.getUTCDay() + 6) % 7; // weeks start on Monday
+  const cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => h('div', { class: 'meta' }, d));
+  for (let i = 0; i < lead; i += 1) cells.push(h('div', {}));
+  for (let i = 0; i < data.days; i += 1) {
+    const day = new Date(first);
+    day.setUTCDate(first.getUTCDate() + i);
+    const key = day.toISOString().slice(0, 10);
+    cells.push(h('div', { class: 'day' }, h('a', { href: `#calendar?days=1&start=${key}` }, String(day.getUTCDate())),
+      data.events.filter((e) => e.start.slice(0, 10) === key).map((e) => h('div', { class: 'meta', title: e.title }, e.title))));
+  }
+  return h('div', { class: 'month' }, cells);
+}
+
 const emailItem = (m) => h('div', { class: 'item' },
   h('button', { type: 'button', class: 'link', onclick: run(() => openThread(m.thread_id, m.account)) }, m.subject || '(no subject)'),
   meta(m.sender_name, when(m.date), m.provider, m.demo ? 'demo' : ''),
@@ -97,7 +129,7 @@ const eventItem = (e) => h('div', { class: 'item' }, h('div', { class: 'item-tit
   meta(e.all_day ? `${when(e.start.slice(0, 10))}, all day` : when(e.start), e.location, e.demo ? 'demo' : ''),
   e.attendees.length ? meta(`With ${e.attendees.join(', ')}`) : null,
   h('div', { class: 'row' },
-    h('button', { type: 'button', class: 'ghost', onclick: () => { location.hash = `#knowledge?ask=${encodeURIComponent(`Prepare me for the meeting ${e.title}`)}`; } }, 'Prepare me'),
+    h('button', { type: 'button', class: 'ghost', onclick: run(() => openPrep(e.id)) }, 'Prepare me'),
     external(e.link)));
 
 const taskItem = (t, refresh) => h('div', { class: 'item' }, h('div', { class: 'item-title' }, t.description),
@@ -129,7 +161,7 @@ function actionItem(a, refresh) {
     fields,
     a.result ? h('p', { class: a.status === 'failed' ? 'error' : 'meta' }, a.result) : null,
     open ? h('div', { class: 'row' },
-      h('button', { type: 'button', onclick: act('approve', edits) }, a.status === 'failed' ? 'Retry' : 'Approve'),
+      h('button', { type: 'button', onclick: act('approve', edits) }, a.status === 'failed' ? 'Retry' : a.kind === 'notice' ? 'Acknowledge' : 'Approve'),
       h('button', { type: 'button', class: 'ghost', onclick: act('reject') }, 'Dismiss'),
       h('button', { type: 'button', class: 'ghost', onclick: act('snooze', () => ({ minutes: 1440 })) }, 'Snooze 1 day')) : null);
 }
@@ -193,6 +225,7 @@ const views = {
     const list = h('div', { class: 'stack' });
     const draw = () => {
       const term = search.value.toLowerCase();
+      if (span > 27 && !term) { list.replaceChildren(monthGrid(data)); return; }
       const days = {};
       data.events.filter((e) => `${e.title} ${e.attendees.join(' ')} ${e.description}`.toLowerCase().includes(term))
         .forEach((e) => { (days[e.start.slice(0, 10)] ||= []).push(e); });
@@ -203,7 +236,7 @@ const views = {
     search.addEventListener('input', draw);
     draw();
     return [header('Calendar', `${when(data.start)} · ${data.days} day(s) · ${data.timezone}`),
-      h('div', { class: 'row' }, nav('Day', data.start, 1), nav('Week', data.start, 7), nav('Month', data.start, 31),
+      h('div', { class: 'row' }, nav('Day', data.start, 1), nav('Week', data.start, 7), nav('Month', `${data.start.slice(0, 8)}01`, new Date(Date.UTC(Number(data.start.slice(0, 4)), Number(data.start.slice(5, 7)), 0)).getUTCDate()),
         nav('← Earlier', shift(-span), span), nav('Later →', shift(span), span), search),
       warnings(data.warnings),
       data.conflicts.map((c) => h('div', { class: 'banner' }, `Conflict: ${c.first.title} overlaps ${c.second.title} (${when(c.second.start)})`)),
@@ -254,22 +287,33 @@ const views = {
   },
 
   async memory() {
-    const { memories } = await api('/api/memories?limit=200');
+    const { memories } = await api('/api/daywell/memories');
     const input = h('input', { class: 'grow', required: true, placeholder: 'Something to remember', 'aria-label': 'New memory' });
+    const until = h('input', { type: 'date', 'aria-label': 'Forget after (optional)', title: 'Forget after (optional)' });
     const form = h('form', { class: 'row', onsubmit: run(async () => {
-      await api('/api/memories', { method: 'POST', body: { content: input.value, synthesize: false } });
+      await api('/api/daywell/memories', { method: 'POST', body: { content: input.value, expires_on: until.value || null } });
       render();
-    }) }, input, h('button', { type: 'submit' }, 'Remember'));
+    }) }, input, until, h('button', { type: 'submit' }, 'Remember'));
     const item = (m) => {
       const text = h('textarea', { 'aria-label': 'Memory text' });
       text.value = m.content;
+      const expiry = h('input', { type: 'date', 'aria-label': 'Forget after' });
+      expiry.value = (m.expires_at || '').slice(0, 10);
       return h('div', { class: 'item' }, text, meta(m.category, `source: ${m.source || 'added by you'}`, `updated ${when(m.updated_at)}`),
-        h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'ghost', onclick: run(async () => { await api(`/api/memories/${m.id}`, { method: 'PUT', body: { content: text.value } }); render(); }) }, 'Save'),
+        h('div', { class: 'row' }, h('span', { class: 'meta' }, 'Forget after'), expiry,
+          h('button', { type: 'button', class: 'ghost', onclick: run(async () => {
+            await api(`/api/memories/${m.id}`, { method: 'PUT', body: { content: text.value } });
+            await api(`/api/daywell/memories/${m.id}/expiry`, { method: 'PUT', body: { expires_on: expiry.value || null } });
+            render();
+          }) }, 'Save'),
           h('button', { type: 'button', class: 'ghost', onclick: run(async () => { if (confirm('Delete this memory?')) { await api(`/api/memories/${m.id}`, { method: 'DELETE' }); render(); } }) }, 'Delete')));
     };
+    const groups = { Profile: ['preferences', 'facts'], 'Events and decisions': ['decisions', 'context'], 'Tasks and reminders': ['reminders'], 'People and relationships': ['people'] };
     return [header('Personal Memory', 'Only things you or a connected app explicitly saved. Mail is not stored here.'), form,
-      h('div', { class: 'stack' }, card(`Memories (${memories.length})`, memories.map(item), 'Nothing remembered yet.'))];
+      h('div', { class: 'stack' }, Object.entries(groups).map(([title, categories]) => {
+        const found = memories.filter((m) => categories.includes(m.category));
+        return card(`${title} (${found.length})`, found.map(item), 'Nothing here.');
+      }))];
   },
 
   async activity() {
@@ -297,12 +341,14 @@ const views = {
   },
 
   async settings() {
+    const { sign_in: signIn } = await api('/api/daywell/integrations');
     const llm = h('input', { type: 'checkbox', id: 'llm' });
     llm.checked = localStorage.getItem('daywell-llm') === '1';
     llm.addEventListener('change', () => localStorage.setItem('daywell-llm', llm.checked ? '1' : '0'));
     return [header('Settings'), h('div', { class: 'stack' },
       card('Language model', [h('label', {}, llm, ' Write a summary of retrieved items with the configured language model'),
         h('p', { class: 'meta' }, 'Off by default. When on, excerpts of retrieved items go to the backend set in LIFEOS_LLM_BACKEND, which may be a remote provider.')]),
+      card('Sign-in', [h('p', { class: 'meta' }, signIn ? 'On: browsers and other devices need the access password.' : 'Off. Set LIFEOS_ACCESS_PASSWORD in .env to require a password.')]),
       card('Appearance', [h('button', { type: 'button', class: 'ghost', onclick: toggleTheme }, 'Toggle light / dark')]),
       card('Server configuration', [h('p', { class: 'meta' }, 'Time zone, vault path and model backend are set in the .env file. See README.')]))];
   },
@@ -322,19 +368,34 @@ async function weeklyDialog() {
 const TITLES = { overview: 'Overview', inbox: 'Unified Inbox', calendar: 'Calendar', tasks: 'Tasks', knowledge: 'Knowledge Hub',
   memory: 'Personal Memory', activity: 'Agent Activity', actions: 'Action Center', integrations: 'Integrations', settings: 'Settings' };
 
+let waitingCount = 0;
+async function refreshBadge() {
+  const { actions } = await api('/api/daywell/actions');
+  const count = actions.filter((a) => a.status === 'pending').length;
+  if (count !== waitingCount) { waitingCount = count; drawNav(document.getElementById('nav').dataset.key); }
+}
+
+function drawNav(key) {
+  const nav = document.getElementById('nav');
+  nav.dataset.key = key;
+  nav.replaceChildren(...Object.entries(TITLES).map(([id, label]) =>
+    h('a', { href: `#${id}`, 'aria-current': id === key ? 'page' : null }, label,
+      id === 'actions' && waitingCount ? h('span', { class: 'badge', 'aria-label': `${waitingCount} waiting` }, String(waitingCount)) : null)));
+}
+
 let generation = 0;
 async function render() {
   const [name, query] = (location.hash.slice(1) || 'overview').split('?');
   const key = Object.hasOwn(views, name) ? name : 'overview';
   const mine = ++generation;
-  document.getElementById('nav').replaceChildren(...Object.entries(TITLES).map(([id, label]) =>
-    h('a', { href: `#${id}`, 'aria-current': id === key ? 'page' : null }, label)));
+  drawNav(key);
   document.title = `${TITLES[key]} · DAYWELL`;
   if (view.dataset.view !== key) view.replaceChildren(h('p', { class: 'meta' }, 'Loading…'));
   view.dataset.view = key;
   try {
     const nodes = await views[key](new URLSearchParams(query || ''));
     if (mine === generation) view.replaceChildren(...nodes.flat(2).filter(Boolean));
+    refreshBadge().catch(() => {});
   } catch (error) {
     if (mine === generation) {
       view.replaceChildren(h('p', { class: 'error' }, `Could not load this page: ${error.message}`),

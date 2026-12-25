@@ -67,6 +67,7 @@ from fastapi.responses import FileResponse
 from api.routes import search, ask, calendar, gmail, drive, people, chat, briefings, admin, conversations, memories, imessage, crm, slack, photos, reminders, scheduler, tasks, monarch, investments, jobs, perf, agents, agent_assignment, vault, fitness, voice, agent_proxy, hermes_proxy, journal, journal_trends, journal_ingest, home, external_approvals, daywell
 from api.services.log_redaction import configure_telegram_log_redaction, install_query_string_redaction_filter
 from api.services.route_timing import RouteTimingMiddleware
+from api.services.access_control import AccessPasswordMiddleware
 from api.services.request_origin import RequestOriginMiddleware, TrustedOrigins
 from api.services.runtime_identity import capture_runtime_identity, publish_runtime_identity
 from config.settings import settings
@@ -519,6 +520,7 @@ app.add_middleware(_ScopedGZipMiddleware, minimum_size=1024, compresslevel=6)
 # count cover the full response, including gzip compression performed by
 # `_ScopedGZipMiddleware` above and any header work CORS does. See
 # api/services/route_timing.py for what is recorded.
+app.add_middleware(AccessPasswordMiddleware, get_password=lambda: settings.access_password)
 app.add_middleware(RouteTimingMiddleware)
 
 # Include routers

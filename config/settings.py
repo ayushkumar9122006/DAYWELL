@@ -1816,6 +1816,12 @@ class Settings(BaseSettings):
         description="Path to the Apple Health export JSON written by the iOS Shortcut "
                     "(e.g. a synced ~/Code/Sync/health/health.json). Imported nightly."
     )
+    access_password: str = Field(
+        default="",
+        alias="LIFEOS_ACCESS_PASSWORD",
+        description="Password for browsers and non-local callers (HTTP Basic). Empty disables sign-in."
+    )
+
     health_ingest_token: str = Field(
         default="",
         alias="LIFEOS_HEALTH_INGEST_TOKEN",
