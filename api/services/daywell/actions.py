@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from api.services.daywell import outlook
 from api.services.sqlite_connect import connect_closing
 from config.settings import settings
 
@@ -246,6 +247,8 @@ def _execute(kind: str, params: dict) -> dict:
             return {"message": "Already in memory."}
         store.create_memory(params["content"])
         return {"message": "Saved to memory."}
+    if params.get("account") == outlook.ACCOUNT and kind in ("create_draft", "send_draft", "create_event"):
+        return _execute_outlook(kind, params)
     if kind == "create_draft":
         from api.services.gmail import get_gmail_service
 
@@ -253,17 +256,7 @@ def _execute(kind: str, params: dict) -> dict:
             to=params["to"], subject=params["subject"], body=params["body"])
         if not draft:
             raise ActionError("Gmail did not accept the draft.")
-        account = params.get("account", "personal")
-        return {
-            "message": "Draft saved in Gmail. It has not been sent.",
-            "follow_up": {
-                "dedupe_key": f"send:{account}:{draft.draft_id}", "kind": "send_draft",
-                "title": f"Send the draft to {params['to']}",
-                "reason": "The draft is saved. Sending needs a separate approval.",
-                "params": {"draft_id": draft.draft_id, "account": account, "to": params["to"],
-                           "subject": params["subject"], "body": params["body"]},
-            },
-        }
+        return _drafted("Gmail", params.get("account", "personal"), draft.draft_id, params)
     if kind == "send_draft":
         from api.services.gmail import get_gmail_service
 
@@ -277,6 +270,33 @@ def _execute(kind: str, params: dict) -> dict:
             title=params["title"], start_time=params["start"], end_time=params["end"])
         return {"message": f"Calendar event created: {event.title}."}
     raise ActionError(f"unknown action kind {kind!r}", 422)
+
+
+def _drafted(where: str, account: str, draft_id: str, params: dict) -> dict:
+    return {
+        "message": f"Draft saved in {where}. It has not been sent.",
+        "follow_up": {
+            "dedupe_key": f"send:{account}:{draft_id}", "kind": "send_draft",
+            "title": f"Send the draft to {params['to']}",
+            "reason": "The draft is saved. Sending needs a separate approval.",
+            "params": {"draft_id": draft_id, "account": account, "to": params["to"],
+                       "subject": params["subject"], "body": params["body"]},
+        },
+    }
+
+
+def _execute_outlook(kind: str, params: dict) -> dict:
+    try:
+        if kind == "create_draft":
+            draft_id = outlook.create_draft(params["to"], params["subject"], params["body"])
+            return _drafted("Outlook", outlook.ACCOUNT, draft_id, params)
+        if kind == "send_draft":
+            outlook.send_draft(params["draft_id"])
+            return {"message": "Email sent."}
+        title = outlook.create_event(params["title"], params["start"], params["end"])
+        return {"message": f"Calendar event created: {title}."}
+    except outlook.OutlookError as e:
+        raise ActionError(str(e)) from None
 
 
 _store: ActionStore | None = None

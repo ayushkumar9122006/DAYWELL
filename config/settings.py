@@ -1822,6 +1822,17 @@ class Settings(BaseSettings):
         description="Password for browsers and non-local callers (HTTP Basic). Empty disables sign-in."
     )
 
+    ms_client_id: str = Field(
+        default="",
+        alias="LIFEOS_MS_CLIENT_ID",
+        description="Microsoft app registration (client) ID for Outlook. Empty disables Outlook."
+    )
+    ms_tenant: str = Field(
+        default="common",
+        alias="LIFEOS_MS_TENANT",
+        description="Microsoft tenant for Outlook sign-in."
+    )
+
     health_ingest_token: str = Field(
         default="",
         alias="LIFEOS_HEALTH_INGEST_TOKEN",

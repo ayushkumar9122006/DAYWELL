@@ -17,6 +17,8 @@ page launcher is at `/home`.
 | `api/services/daywell/coordinator.py` | Routes a request to specialists and merges results |
 | `api/services/daywell/actions.py` | Approval queue, audit trail, run records |
 | `api/services/daywell/prep.py` | Meeting preparation |
+| `api/services/daywell/outlook.py` | Outlook mail and calendar (Microsoft Graph, device-code sign-in) |
+| `api/services/daywell/uploads.py` | Text documents added to the vault |
 | `api/services/daywell/safety.py` | HTML to text, instruction-like text flag, prompt fencing |
 
 Tasks and memories use the existing `/api/tasks` and `/api/memories` routes.
@@ -81,13 +83,21 @@ proxy share that limit.
 as separate fields. A memory may carry an end date; past it, it is neither listed
 nor recalled. The workspace refuses a memory that repeats a live one.
 
+## Outlook, uploads and notifications
+
+Outlook joins the live sources when connected; its token is a `0600` file beside
+`daywell.db`. Approved drafts, sends and events for Outlook items go to Outlook.
+Uploads are `.md`, `.txt` or `.csv` text up to 2 MB, saved without overwriting
+under `DAYWELL Uploads` in the vault. Browser notifications work only while the
+workspace is open.
+
 ## Limits
 
 - Analysis is English keyword heuristics and can miss or misread.
 - Mailing-list mail is Promotions unless it concerns the reader's application or a
   dated career session. Mass mail worded that way is shown too.
 - Unanswered detection looks only at fetched messages in the date window.
-- No Outlook or Microsoft Calendar.
+- Outlook is tested against a stand-in for Microsoft Graph, not a real account.
 - Without `LIFEOS_ACCESS_PASSWORD`, access control is the network boundary.
 
 ## Related Documents

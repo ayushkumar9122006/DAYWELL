@@ -10,10 +10,11 @@ import logging
 from datetime import datetime, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Header, HTTPException, Query
+import httpx
+from fastapi import APIRouter, File, HTTPException, Header, Query, UploadFile
 from pydantic import BaseModel, Field
 
-from api.services.daywell import briefing, coordinator, intelligence, prep, sources
+from api.services.daywell import briefing, coordinator, intelligence, outlook, prep, sources, uploads
 from api.services.daywell.actions import ActionError, get_action_store
 from api.services.memory_store import get_memory_store
 from api.routes.memories import CONNECTED_APP_HEADER
@@ -234,6 +235,44 @@ def expiry(memory_id: str, body: ExpiryRequest,
     return memory.to_dict()
 
 
+@router.post("/documents")
+def add_document(file: UploadFile = File(...),
+                 connected_app: Optional[str] = Header(None, alias=CONNECTED_APP_HEADER)):
+    _refuse_apps(connected_app)
+    try:
+        return uploads.save(file.filename or "", file.file.read(uploads.MAX_BYTES + 1))
+    except uploads.UploadError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+
+
+def _outlook(call):
+    try:
+        return call()
+    except outlook.OutlookError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(status_code=502, detail="Microsoft could not be reached.") from None
+
+
+@router.post("/outlook/connect")
+def outlook_connect(connected_app: Optional[str] = Header(None, alias=CONNECTED_APP_HEADER)):
+    _refuse_apps(connected_app)
+    return _outlook(outlook.start_sign_in)
+
+
+@router.post("/outlook/finish")
+def outlook_finish(connected_app: Optional[str] = Header(None, alias=CONNECTED_APP_HEADER)):
+    _refuse_apps(connected_app)
+    return {"connected": _outlook(outlook.finish_sign_in)}
+
+
+@router.delete("/outlook")
+def outlook_disconnect(connected_app: Optional[str] = Header(None, alias=CONNECTED_APP_HEADER)):
+    _refuse_apps(connected_app)
+    outlook.disconnect()
+    return {"connected": False}
+
+
 @router.get("/integrations")
 def integrations():
     from config.settings import settings
@@ -249,6 +288,9 @@ def integrations():
         {"name": "Notes and documents (vault)", "connected": settings.vault_path.exists(),
          "status": "Folder found" if settings.vault_path.exists() else "Vault folder not found",
          "setup": "Set LIFEOS_VAULT_PATH to your notes folder."},
-        {"name": "Outlook mail and calendar", "connected": False, "status": "Not supported",
-         "setup": "No Microsoft integration exists yet."},
+        {"name": "Outlook mail and calendar", "connected": outlook.connected(),
+         "configured": outlook.configured(), "key": "outlook",
+         "status": "Connected" if outlook.connected() else "Not connected",
+         "setup": "Press Connect." if outlook.configured() else
+                  "Set LIFEOS_MS_CLIENT_ID to a Microsoft app registration that allows public client flows."},
     ]}

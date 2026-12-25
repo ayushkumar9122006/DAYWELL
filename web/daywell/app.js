@@ -20,7 +20,9 @@ function h(tag, props, ...children) {
 
 async function api(path, options = {}) {
   const init = { method: options.method || 'GET', headers: {} };
-  if (options.body) {
+  if (options.body instanceof FormData) {
+    init.body = options.body;
+  } else if (options.body) {
     init.headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(options.body);
   }
@@ -68,7 +70,7 @@ const run = (fn) => async (event) => {
 
 function setMode(mode) {
   const text = {
-    demo: 'Demonstration data: no Google account is connected. Emails and events shown are invented, and approving their actions changes nothing. Tasks and memories are your own.',
+    demo: 'Demonstration data: no mail account is connected. Emails and events shown are invented, and approving their actions changes nothing. Tasks and memories are your own.',
     disconnected: 'No Google account is connected. See Integrations to set one up.',
   }[mode];
   banner.hidden = !text;
@@ -283,7 +285,18 @@ const views = {
         output.replaceChildren(...warnings(r.warnings), card(`Search results (${r.results.length})`, r.results.map(hit), 'No matching sources.'));
       }) }, 'Search only'));
     if (params.get('ask')) { input.value = params.get('ask'); ask().catch(notifyError); }
-    return [header('Knowledge Hub', 'Answers are built from retrieved items, each shown with its source.'), form, output];
+    const file = h('input', { type: 'file', accept: '.md,.txt,.csv', required: true, 'aria-label': 'Document to add' });
+    const added = h('span', { class: 'meta', role: 'status' });
+    const upload = h('form', { class: 'row', onsubmit: run(async () => {
+      const data = new FormData();
+      data.append('file', file.files[0]);
+      added.textContent = 'Adding…';
+      const r = await api('/api/daywell/documents', { method: 'POST', body: data }).catch((e) => { added.textContent = ''; throw e; });
+      added.textContent = r.indexed ? `Added ${r.name}. It is searchable now.` : `Saved ${r.name}, but indexing failed. It will be picked up by the next vault reindex.`;
+      upload.reset();
+    }) }, file, h('button', { type: 'submit', class: 'ghost' }, 'Add to documents'), added);
+    return [header('Knowledge Hub', 'Answers are built from retrieved items, each shown with its source.'), form,
+      card('Add a document', [upload, h('p', { class: 'meta' }, 'Text, Markdown or CSV up to 2 MB, saved in your vault under "DAYWELL Uploads".')]), output];
   },
 
   async memory() {
@@ -337,7 +350,7 @@ const views = {
   async integrations() {
     const data = await api('/api/daywell/integrations');
     setMode(data.mode);
-    return [header('Integrations'), h('div', { class: 'grid' }, data.integrations.map((i) => card(i.name, [tag(i.status, i.connected ? '' : 'warn'), i.connected ? null : h('p', { class: 'meta' }, i.setup)])))];
+    return [header('Integrations'), h('div', { class: 'grid' }, data.integrations.map((i) => card(i.name, [tag(i.status, i.connected ? '' : 'warn'), i.connected ? null : h('p', { class: 'meta' }, i.setup), i.key === 'outlook' ? outlookControls(i) : null])))];
   },
 
   async settings() {
@@ -348,11 +361,53 @@ const views = {
     return [header('Settings'), h('div', { class: 'stack' },
       card('Language model', [h('label', {}, llm, ' Write a summary of retrieved items with the configured language model'),
         h('p', { class: 'meta' }, 'Off by default. When on, excerpts of retrieved items go to the backend set in LIFEOS_LLM_BACKEND, which may be a remote provider.')]),
+      card('Notifications', [notificationControls()]),
       card('Sign-in', [h('p', { class: 'meta' }, signIn ? 'On: browsers and other devices need the access password.' : 'Off. Set LIFEOS_ACCESS_PASSWORD in .env to require a password.')]),
       card('Appearance', [h('button', { type: 'button', class: 'ghost', onclick: toggleTheme }, 'Toggle light / dark')]),
       card('Server configuration', [h('p', { class: 'meta' }, 'Time zone, vault path and model backend are set in the .env file. See README.')]))];
   },
 };
+
+function outlookControls(i) {
+  if (i.connected) return h('button', { type: 'button', class: 'ghost', onclick: run(async () => { await api('/api/daywell/outlook', { method: 'DELETE' }); render(); }) }, 'Disconnect');
+  if (!i.configured) return null;
+  const box = h('div', {});
+  box.append(h('button', { type: 'button', onclick: run(async () => {
+    const r = await api('/api/daywell/outlook/connect', { method: 'POST' });
+    box.replaceChildren(h('p', {}, `Open ${r.verification_uri} and enter the code ${r.user_code}.`),
+      h('button', { type: 'button', class: 'ghost', onclick: run(async () => {
+        const done = await api('/api/daywell/outlook/finish', { method: 'POST' });
+        if (done.connected) render(); else notifyError(new Error('Microsoft has not confirmed the sign-in yet.'));
+      }) }, 'I have signed in'));
+  }) }, 'Connect'));
+  return box;
+}
+
+// Browser notifications for suggestions that are new since this page last looked.
+async function announce() {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || localStorage.getItem('daywell-notify') !== '1') return;
+  const { pending_actions: pending } = await api('/api/daywell/overview'); // also looks for new ones
+  const seen = new Set(JSON.parse(localStorage.getItem('daywell-seen') || '[]'));
+  const fresh = pending.filter((a) => !seen.has(a.id));
+  if (!fresh.length) return;
+  localStorage.setItem('daywell-seen', JSON.stringify([...seen, ...fresh.map((a) => a.id)].slice(-500)));
+  const note = new Notification('DAYWELL', { body: fresh.length === 1 ? fresh[0].title : `${fresh.length} new items in the Action Center`, tag: 'daywell' });
+  note.onclick = () => { window.focus(); location.hash = '#actions'; };
+  refreshBadge().catch(() => {});
+}
+setInterval(() => announce().catch(() => {}), 5 * 60 * 1000);
+
+function notificationControls() {
+  if (!('Notification' in window)) return h('p', { class: 'meta' }, 'This browser does not offer notifications here (they need HTTPS or localhost).');
+  const box = h('input', { type: 'checkbox' });
+  box.checked = Notification.permission === 'granted' && localStorage.getItem('daywell-notify') === '1';
+  box.addEventListener('change', run(async () => {
+    if (box.checked && await Notification.requestPermission() !== 'granted') box.checked = false;
+    localStorage.setItem('daywell-notify', box.checked ? '1' : '0');
+  }));
+  return h('div', {}, h('label', {}, box, ' Notify me about new suggestions while DAYWELL is open'),
+    h('p', { class: 'meta' }, 'Checked every 5 minutes. Nothing is delivered when the page is closed.'));
+}
 
 async function weeklyDialog() {
   const w = await api('/api/daywell/weekly');

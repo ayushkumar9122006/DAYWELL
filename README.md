@@ -20,6 +20,8 @@ Deadlines, replies and meeting context are spread across a mailbox, a calendar, 
 Without a connected Google account the workspace shows clearly labelled demonstration data. How it works: [DAYWELL workspace spec](docs/specs/technical/daywell.md).
 
 - **Meeting preparation** that separates retrieved facts, inferences and suggested questions.
+- **Outlook** mail and calendar once you register a Microsoft app and connect it.
+- **Document upload** (text, Markdown, CSV) into the searchable vault, and browser notifications while the page is open.
 - **Optional sign-in**: set `LIFEOS_ACCESS_PASSWORD` to require a password from browsers and other devices.
 
 ## Screenshots
@@ -82,13 +84,13 @@ Tests:
 
 ## Known limitations
 
-- No Outlook or Microsoft Calendar.
+- Outlook is tested against a stand-in for Microsoft Graph, not a real account.
 - Email and deadline analysis is English keyword heuristics.
 - Sign-in is off until `LIFEOS_ACCESS_PASSWORD` is set, and protects the password only over HTTPS or a private network.
 
 ## Roadmap
 
-Microsoft Graph integration, model-assisted classification, document upload and push notifications.
+Microsoft Graph integration, model-assisted classification, PDF and Word upload, and notifications while the page is closed.
 
 ---
 

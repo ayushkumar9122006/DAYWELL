@@ -1,6 +1,6 @@
-"""Where workspace data comes from: the connected Google accounts, or demo data.
+"""Where workspace data comes from: connected Google and Outlook accounts, or demo data.
 
-Demo data is used only when no Google account is connected, and is labelled on
+Demo data is used only when no account is connected, and is labelled on
 every item. A failing live account is reported in ``warnings`` rather than shown
 as an empty inbox.
 """
@@ -11,7 +11,7 @@ import os
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from api.services.daywell import demo, intelligence
+from api.services.daywell import demo, intelligence, outlook
 from api.services.daywell.safety import looks_like_injection, to_plain_text
 from api.services.google_auth import get_configured_accounts, get_google_auth
 from config.settings import settings
@@ -41,7 +41,7 @@ def connected_accounts() -> list:
 
 def mode() -> str:
     """``live``, ``demo`` or ``disconnected``."""
-    if connected_accounts():
+    if connected_accounts() or outlook.connected():
         return "live"
     if os.environ.get("LIFEOS_DAYWELL_DEMO", "auto").strip().lower() in ("off", "0", "false"):
         return "disconnected"
@@ -104,6 +104,12 @@ def fetch_messages(query: str = "", days: int = 14, limit: int = 40, sender: str
             except Exception as e:  # noqa: BLE001
                 logger.warning("Gmail fetch failed for %s: %s", account.value, type(e).__name__)
                 warnings.append(f"Gmail ({account.value}) could not be reached. Results are incomplete.")
+        if outlook.connected():
+            try:
+                messages += outlook.messages(tz(), query=query, days=days, limit=limit, sender=sender)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Outlook mail fetch failed: %s", type(e).__name__)
+                warnings.append("Outlook mail could not be reached. Results are incomplete.")
     messages.sort(key=lambda m: datetime.fromisoformat(m["date"]), reverse=True)
     return [_analyzed(m) for m in messages[:limit]], warnings
 
@@ -121,6 +127,8 @@ def fetch_thread(thread_id: str, account: str) -> list[dict]:
     if mode() == "demo":
         found = [m for m in demo.demo_messages(now()) if m["thread_id"] == thread_id]
         return [_analyzed(m) for m in found]
+    if account == outlook.ACCOUNT:
+        return [_analyzed(m) for m in outlook.thread(tz(), thread_id)] if outlook.connected() else []
     for candidate in connected_accounts():
         if candidate.value != account:
             continue
@@ -163,6 +171,12 @@ def fetch_events(start: datetime, end: datetime) -> tuple[list[dict], list[str]]
             except Exception as e:  # noqa: BLE001
                 logger.warning("Calendar fetch failed for %s: %s", account.value, type(e).__name__)
                 warnings.append(f"Calendar ({account.value}) could not be reached. Results are incomplete.")
+        if outlook.connected():
+            try:
+                events += outlook.events(tz(), start, end)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Outlook calendar fetch failed: %s", type(e).__name__)
+                warnings.append("Outlook calendar could not be reached. Results are incomplete.")
     return intelligence.dedupe_events(events), warnings
 
 
