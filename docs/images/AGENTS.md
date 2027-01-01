@@ -4,7 +4,7 @@
 > **Status:** Complete
 > **Last Updated:** 2026-09-20
 
-This directory holds the five architecture diagrams embedded in [`README.md`](../../README.md)
+This directory holds the five architecture diagrams embedded in the [platform overview](../specs/product/platform-overview.md)
 and the script that generates them. Everything below is what was learned building them — read
 it before touching a diagram so you don't relearn the gotchas the hard way.
 
@@ -128,6 +128,6 @@ cycle's angle = time/order). Otherwise use bands/columns.
 
 ## Related Documents
 
-- [`README.md`](../../README.md) — where these five figures are embedded.
+- [Platform overview](../specs/product/platform-overview.md) — where these five figures are embedded.
 - [`docs/AGENTS.md`](../AGENTS.md) — documentation standards for the repo.
 - [`AGENTS.md`](../../AGENTS.md) — top-level project reference (what the diagrams depict).

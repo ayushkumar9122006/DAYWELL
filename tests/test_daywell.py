@@ -211,6 +211,7 @@ def test_snooze_returns_when_it_expires(store):
     ("Find emails from the recruiter", {"email"}),
     ("What is on my calendar tomorrow", {"calendar"}),
     ("Show overdue tasks", {"tasks"}),
+    ("What is due this week?", {"tasks", "email"}),
 ])
 def test_routing_uses_only_the_agents_needed(request_text, expected):
     assert set(coordinator.route(request_text)) == expected
