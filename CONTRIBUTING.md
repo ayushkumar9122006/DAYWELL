@@ -1,6 +1,6 @@
-# Contributing to LifeOS
+# Contributing to DAYWELL
 
-Guidelines for contributing to LifeOS.
+Guidelines for contributing to DAYWELL, which is built on LifeOS.
 
 ---
 
@@ -20,8 +20,8 @@ macOS is only required for Apple Data Agent features (iMessage, Contacts, Photos
 
 2. **Clone your fork**:
    ```bash
-   git clone https://github.com/YOUR_USERNAME/LifeOS.git
-   cd LifeOS
+   git clone https://github.com/YOUR_USERNAME/DAYWELL.git
+   cd DAYWELL
    ```
 
 3. **Create virtual environment**:
@@ -177,7 +177,7 @@ Examples: `feat/calendar-prep`, `fix/empty-search`, `docs/linux-setup`
 Before making changes, understand the structure:
 
 ```
-LifeOS/
+DAYWELL/
 ├── api/
 │   ├── main.py          # FastAPI app
 │   ├── routes/          # API endpoints
@@ -226,3 +226,11 @@ See [Data & Sync](docs/specs/technical/data-and-sync.md) for details.
 ## License
 
 By contributing, you agree that your contributions will be licensed under the GPL-3.0 License.
+
+---
+
+## Related Documents
+
+- [README](README.md) — Features, setup and workflows
+- [DAYWELL spec](docs/specs/technical/daywell.md) — Workspace design
+- [Security policy](SECURITY.md) — Reporting vulnerabilities

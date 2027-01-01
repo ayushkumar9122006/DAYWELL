@@ -282,6 +282,7 @@ Repo skills in `.claude/skills/` are LifeOS-specific health checks, housekeeping
 
 ## Related Documents
 
-- [README.md](README.md) — Architecture overview with diagrams
+- [README.md](README.md) — The DAYWELL workspace, screenshots and workflows
+- [Platform overview](docs/specs/product/platform-overview.md) — The LifeOS platform with diagrams
 - [docs/AGENTS.md](docs/AGENTS.md) — Documentation strategy and standards
 - [Development lifecycle](docs/specs/standards/development-lifecycle.md) — Shared risk, review, and verification contract

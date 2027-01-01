@@ -26,7 +26,7 @@ _STOP = set(
     "next tomorrow today week month should identify follow".split())
 
 ROUTES = {
-    "email": r"\b(e?-?mails?|inbox|recruiter|reply|follow.?up|sent|messages?|invoice|unanswered|applications?|interviews?)\b",
+    "email": r"\b(e?-?mails?|inbox|recruiter|reply|follow.?up|sent|messages?|invoice|unanswered|applications?|interviews?|deadlines?|due)\b",
     "calendar": r"\b(meetings?|calendar|schedule|events?|interviews?|tomorrow|free|conflicts?|availability)\b",
     "tasks": r"\b(tasks?|todo|to-do|pending|deadlines?|overdue|commitments?|follow.?up|due)\b",
     "documents": r"\b(documents?|docs?|resume|notes?|files?|job description|invoice|attachments?|discuss(ed)?|prepare)\b",
@@ -51,7 +51,9 @@ def _matches(text: str, terms: list[str]) -> int:
 
 def _email_agent(request: str, terms: list[str]) -> tuple[list[dict], list[str]]:
     messages, warnings = sources.fetch_messages(days=60, limit=60)
-    ranked = [(_matches(f"{m['subject']} {m['body']} {m['sender_name']} {m['category']}", terms), m)
+    wants_dates = bool(re.search(r"(?i)\b(due|deadlines?)\b", request))
+    ranked = [(_matches(f"{m['subject']} {m['body']} {m['sender_name']} {m['category']}", terms)
+               + bool(wants_dates and m["deadlines"]), m)
               for m in messages if m["important"] or not m["bulk"]]
     ranked = [m for score, m in sorted(ranked, key=lambda p: -p[0]) if score or not terms]
     waiting = {(m["account"], m["id"]) for m in sources.unanswered(messages)}

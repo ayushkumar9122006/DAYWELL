@@ -38,7 +38,7 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin-top:6px
 @media (max-width:760px) {
   .shell { display:block; }
   .side { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); padding:12px; gap:10px; }
-  nav { flex-direction:row; overflow-x:auto; } nav a { white-space:nowrap; }
+  nav { flex-direction:row; flex-wrap:wrap; } nav a { white-space:nowrap; }
   .side-foot { flex-direction:row; flex-wrap:wrap; margin:0; align-items:center; }
   main { padding:16px; } .grid { grid-template-columns:1fr; }
 }

@@ -91,7 +91,8 @@ async function openPrep(eventId) {
   const p = await api(`/api/daywell/prepare?event_id=${encodeURIComponent(eventId)}`);
   const rows = (items, fmt) => (items.length ? items.map((i) => h('div', { class: 'item' }, fmt(i))) : h('p', { class: 'meta' }, 'None found.'));
   const f = p.facts;
-  dialog.replaceChildren(h('h2', {}, `Prepare: ${p.event.title}`), meta(when(p.event.start), p.event.location), ...warnings(p.warnings),
+  // replaceChildren does not flatten lists and prints null as text.
+  const parts = [h('h2', {}, `Prepare: ${p.event.title}`), meta(when(p.event.start), p.event.location), ...warnings(p.warnings),
     h('h2', {}, 'Retrieved'), meta(`Participants: ${f.participants.join(', ') || 'none listed'}`),
     p.event.description ? h('p', {}, p.event.description) : null,
     h('h2', {}, 'Related email'), rows(f.emails, (m) => [h('div', { class: 'item-title' }, m.subject), meta(m.sender_name, when(m.date), m.demo ? 'demo' : ''), h('div', {}, m.summary), m.attachments.length ? meta(`Attachments: ${m.attachments.join(', ')}`) : null]),
@@ -100,7 +101,8 @@ async function openPrep(eventId) {
     h('h2', {}, 'Dates mentioned in mail'), rows(f.dates_in_mail, (d) => d),
     h('h2', {}, 'Inferred'), h('p', {}, p.inferred.purpose),
     h('h2', {}, 'Suggested questions (generated)'), rows(p.suggestions, (q) => q),
-    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => dialog.close() }, 'Close')));
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => dialog.close() }, 'Close'))];
+  dialog.replaceChildren(...parts.flat().filter(Boolean));
   dialog.showModal();
 }
 
